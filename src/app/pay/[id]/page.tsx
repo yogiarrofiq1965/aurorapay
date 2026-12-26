@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -39,31 +39,55 @@ export default function CheckoutPage() {
   const [loading, setLoading] = useState(true);
   const [copiedAmount, setCopiedAmount] = useState(false);
 
-  const fetchPayment = useCallback(async () => {
-    if (!id) return;
-    try {
-      const res = await fetch(`/api/pay/${encodeURIComponent(id)}`, { cache: "no-store" });
-      const json = (await res.json()) as { data?: CheckoutData; message?: string };
-      if (!res.ok || !json.data) {
-        setError(json.message || "Tagihan tidak ditemukan.");
-        return;
-      }
-      setData(json.data);
-      setError(null);
-    } catch {
-      setError("Gagal memuat data pembayaran.");
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
   useEffect(() => {
-    void fetchPayment();
-    const timer = setInterval(() => {
-      void fetchPayment();
+    let active = true;
+    let timer: ReturnType<typeof setInterval> | null = null;
+
+    const stopPolling = () => {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    };
+
+    const runCheck = async () => {
+      if (!id || !active) return;
+      try {
+        const res = await fetch(`/api/pay/${encodeURIComponent(id)}`, { cache: "no-store" });
+        const json = (await res.json()) as { data?: CheckoutData; message?: string };
+        if (!active) return;
+        if (!res.ok || !json.data) {
+          setError(json.message || "Tagihan tidak ditemukan.");
+          setLoading(false);
+          if (res.status === 400 || res.status === 404) {
+            stopPolling();
+          }
+          return;
+        }
+        setData(json.data);
+        setError(null);
+        setLoading(false);
+        if (["paid", "settled", "expired", "failed"].includes(json.data.status)) {
+          stopPolling();
+        }
+      } catch {
+        if (active) {
+          setError("Gagal memuat data pembayaran.");
+          setLoading(false);
+        }
+      }
+    };
+
+    void runCheck();
+    timer = setInterval(() => {
+      void runCheck();
     }, 5000);
-    return () => clearInterval(timer);
-  }, [fetchPayment]);
+
+    return () => {
+      active = false;
+      stopPolling();
+    };
+  }, [id]);
 
   const handleCopyAmount = async () => {
     if (!data) return;
