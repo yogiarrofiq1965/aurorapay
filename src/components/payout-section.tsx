@@ -34,6 +34,7 @@ interface PayoutSectionProps {
   payouts: Payout[];
   hasPin: boolean;
   providerMode: PayoutProviderMode;
+  providerName?: "mock" | "xendit" | "generic";
   onGoToSecurity: () => void;
   onRefresh: () => Promise<void>;
 }
@@ -44,6 +45,7 @@ export function PayoutSection({
   payouts,
   hasPin,
   providerMode,
+  providerName = "mock",
   onGoToSecurity,
   onRefresh,
 }: PayoutSectionProps) {
@@ -51,6 +53,7 @@ export function PayoutSection({
   const [channelType, setChannelType] = useState<PayoutChannelType>("ewallet");
   const [providerCode, setProviderCode] = useState<string>("DANA");
   const [accountNumber, setAccountNumber] = useState("");
+  const [accountHolderName, setAccountHolderName] = useState("");
   const [amountInput, setAmountInput] = useState("");
   const [pin, setPin] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -112,6 +115,7 @@ export function PayoutSection({
           channel_type: channelType,
           provider_code: providerCode,
           account_number: accountNumber.trim(),
+          account_holder_name: accountHolderName.trim() || undefined,
           amount: parsedAmount,
           schedule_type: scheduleType,
           idempotency_key: generateIdempotencyKey("po"),
@@ -170,7 +174,11 @@ export function PayoutSection({
                 : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
             }`}
           >
-            {providerMode === "mock" ? "SANDBOX / MOCK" : "LIVE PAYOUT"}
+            {providerMode === "mock"
+              ? "SANDBOX / MOCK"
+              : providerName === "xendit"
+              ? "LIVE • XENDIT"
+              : "LIVE PAYOUT"}
           </span>
         </div>
 
@@ -295,6 +303,21 @@ export function PayoutSection({
               onChange={(e) => setAccountNumber(e.target.value)}
               placeholder={channelType === "ewallet" ? "081234567890" : "1234567890"}
               className="w-full rounded-xl border border-slate-300/80 bg-white/80 px-3 py-2.5 text-sm font-mono text-slate-900 placeholder:text-slate-400 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900/80 dark:text-white"
+            />
+          </div>
+
+          {/* 3b. Nama Pemilik Rekening / E-Wallet (Disarankan untuk Xendit Live) */}
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Nama Pemilik Akun {providerMode === "live_payout" ? "(Wajib/Disarankan)" : "(Opsional)"}
+            </label>
+            <input
+              type="text"
+              required={providerMode === "live_payout"}
+              value={accountHolderName}
+              onChange={(e) => setAccountHolderName(e.target.value)}
+              placeholder="Contoh: Budi Santoso"
+              className="w-full rounded-xl border border-slate-300/80 bg-white/80 px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900/80 dark:text-white"
             />
           </div>
 

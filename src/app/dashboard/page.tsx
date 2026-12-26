@@ -8,6 +8,8 @@ import {
   ArrowUpRight,
   CheckCircle2,
   Clock,
+  Copy,
+  ExternalLink,
   LayoutDashboard,
   Loader2,
   Lock,
@@ -66,17 +68,19 @@ export default function DashboardPage() {
   const [hasPin, setHasPin] = useState(false);
   const [pinLockedUntil, setPinLockedUntil] = useState<string | null>(null);
   const [providerMode, setProviderMode] = useState<PayoutProviderMode>("mock");
+  const [providerName, setProviderName] = useState<"mock" | "xendit" | "generic">("mock");
   const [wallet, setWallet] = useState<Wallet>(EMPTY_WALLET);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [apiKeys, setApiKeys] = useState<ApiKeyItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
 
-  // Sandbox payment creator state
+  // Payment link creator state (works in both mock and live_payout modes)
   const [simAmount, setSimAmount] = useState("50000");
   const [simMode, setSimMode] = useState<QrisMode>("platform");
   const [simBusy, setSimBusy] = useState(false);
   const [simMessage, setSimMessage] = useState<string | null>(null);
+  const [lastCheckoutUrl, setLastCheckoutUrl] = useState<string | null>(null);
 
   // Live WIB Clock
   useEffect(() => {
@@ -126,12 +130,14 @@ export default function DashboardPage() {
               has_pin: boolean;
               pin_locked_until: string | null;
               payout_provider_mode: PayoutProviderMode;
+              payout_provider_name?: "mock" | "xendit" | "generic";
             };
           };
           setProfile(pJson.data);
           setHasPin(Boolean(pJson.data.has_pin));
           setPinLockedUntil(pJson.data.pin_locked_until ?? null);
           setProviderMode(pJson.data.payout_provider_mode || "mock");
+          setProviderName(pJson.data.payout_provider_name || "mock");
           if (applyThemePref && pJson.data.theme_pref) {
             setTheme(pJson.data.theme_pref);
           }
@@ -294,14 +300,15 @@ export default function DashboardPage() {
     router.replace("/login");
   };
 
-  const handleCreateSandboxTx = async (e: React.FormEvent) => {
+  const handleCreatePaymentLink = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!accessToken) return;
     setSimBusy(true);
     setSimMessage(null);
+    setLastCheckoutUrl(null);
     try {
       const amount = Number(simAmount.replace(/[^\d]/g, "")) || 0;
-      const res = await fetch("/api/payments/sandbox", {
+      const res = await fetch("/api/payments", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -313,12 +320,13 @@ export default function DashboardPage() {
           qris_mode: simMode,
         }),
       });
-      const json = (await res.json()) as { message?: string };
+      const json = (await res.json()) as { message?: string; checkout_url?: string };
       if (!res.ok) {
-        setSimMessage(json.message || "Gagal membuat tagihan sandbox.");
+        setSimMessage(json.message || "Gagal membuat tagihan QRIS.");
         return;
       }
-      setSimMessage("Tagihan QRIS sandbox berhasil dibuat.");
+      setLastCheckoutUrl(json.checkout_url || null);
+      setSimMessage("Tagihan QRIS berhasil dibuat! Link pembayaran siap dibagikan.");
       await handleRefresh();
     } finally {
       setSimBusy(false);
@@ -664,63 +672,84 @@ export default function DashboardPage() {
         {/* Transactions Tab */}
         {tab === "transactions" && (
           <div className="space-y-6">
-            {providerMode === "mock" && (
-              <div className="aurora-card rounded-2xl p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-                  <div>
-                    <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                      <PlusCircle className="h-4 w-4 text-cyan-500" />
-                      Buat Tagihan Uji Coba (Sandbox / Mock)
-                    </h2>
-                    <p className="text-xs text-slate-500">
-                      Uji alur mode <code>platform</code> (masuk pending_balance) vs{" "}
-                      <code>passthrough</code> (langsung ke merchant, tidak menambah saldo internal).
-                    </p>
-                  </div>
+            <div className="aurora-card rounded-2xl p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <PlusCircle className="h-4 w-4 text-cyan-500" />
+                    Buat Link Tagihan QRIS
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Mode <code>platform</code> masuk <code>pending_balance</code>, sedangkan{" "}
+                    <code>passthrough</code> langsung menuju QRIS merchant Anda.
+                  </p>
                 </div>
-                <form onSubmit={handleCreateSandboxTx} className="flex flex-wrap items-end gap-3">
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                      Nominal (IDR)
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={simAmount}
-                      onChange={(e) => setSimAmount(e.target.value.replace(/[^\d]/g, ""))}
-                      className="w-40 rounded-xl border border-slate-300/80 bg-white/80 px-3 py-2 text-sm font-mono dark:border-slate-700 dark:bg-slate-900/80 dark:text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                      Mode QRIS
-                    </label>
-                    <select
-                      value={simMode}
-                      onChange={(e) => setSimMode(e.target.value as QrisMode)}
-                      className="rounded-xl border border-slate-300/80 bg-white/80 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900/80 dark:text-white"
-                    >
-                      <option value="platform">Platform (masuk saldo)</option>
-                      <option value="passthrough">Passthrough (langsung merchant)</option>
-                    </select>
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={simBusy}
-                    className="aurora-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
+              </div>
+              <form onSubmit={handleCreatePaymentLink} className="flex flex-wrap items-end gap-3">
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    Nominal (IDR)
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={simAmount}
+                    onChange={(e) => setSimAmount(e.target.value.replace(/[^\d]/g, ""))}
+                    className="w-40 rounded-xl border border-slate-300/80 bg-white/80 px-3 py-2 text-sm font-mono dark:border-slate-700 dark:bg-slate-900/80 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    Mode QRIS
+                  </label>
+                  <select
+                    value={simMode}
+                    onChange={(e) => setSimMode(e.target.value as QrisMode)}
+                    className="rounded-xl border border-slate-300/80 bg-white/80 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900/80 dark:text-white"
                   >
-                    {simBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                    Buat Tagihan QRIS
-                  </button>
-                </form>
-                {simMessage && (
-                  <p className="mt-2.5 flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-300">
+                    <option value="platform">Platform (masuk saldo)</option>
+                    <option value="passthrough">Passthrough (langsung merchant)</option>
+                  </select>
+                </div>
+                <button
+                  type="submit"
+                  disabled={simBusy}
+                  className="aurora-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
+                >
+                  {simBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  Buat Tagihan QRIS
+                </button>
+              </form>
+              {simMessage && (
+                <div className="mt-3 space-y-2">
+                  <p className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-300">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     {simMessage}
                   </p>
-                )}
-              </div>
-            )}
+                  {lastCheckoutUrl && (
+                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-xs">
+                      <code className="truncate font-mono text-cyan-800 dark:text-cyan-200 flex-1">
+                        {lastCheckoutUrl}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => void navigator.clipboard.writeText(lastCheckoutUrl)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white dark:bg-white dark:text-slate-900"
+                      >
+                        <Copy className="h-3 w-3" /> Salin
+                      </button>
+                      <Link
+                        href={lastCheckoutUrl}
+                        target="_blank"
+                        className="inline-flex items-center gap-1 rounded-lg bg-cyan-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-cyan-500"
+                      >
+                        <ExternalLink className="h-3 w-3" /> Buka
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
 
             <div className="aurora-card rounded-2xl p-6">
               <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">
@@ -740,9 +769,7 @@ export default function DashboardPage() {
                         <th className="pb-2.5 font-semibold">Mode QRIS</th>
                         <th className="pb-2.5 font-semibold">Status</th>
                         <th className="pb-2.5 font-semibold">Waktu / Settlement (WIB)</th>
-                        {providerMode === "mock" && (
-                          <th className="pb-2.5 font-semibold text-right">Aksi Sandbox</th>
-                        )}
+                        <th className="pb-2.5 font-semibold text-right">Aksi</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/60">
@@ -782,30 +809,35 @@ export default function DashboardPage() {
                               </div>
                             )}
                           </td>
-                          {providerMode === "mock" && (
-                            <td className="py-3 text-right whitespace-nowrap space-x-1.5">
-                              {tx.status === "pending" && (
-                                <>
-                                  <button
-                                    type="button"
-                                    disabled={simBusy}
-                                    onClick={() => handleSimulatePay(tx.id, false)}
-                                    className="rounded-lg bg-cyan-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-cyan-500"
-                                  >
-                                    Simulasi Paid
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={simBusy}
-                                    onClick={() => handleSimulatePay(tx.id, true)}
-                                    className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500"
-                                  >
-                                    Paid + Settle
-                                  </button>
-                                </>
-                              )}
-                            </td>
-                          )}
+                          <td className="py-3 text-right whitespace-nowrap space-x-1.5">
+                            <Link
+                              href={`/pay/${tx.id}`}
+                              target="_blank"
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-300/80 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                            >
+                              <ExternalLink className="h-3 w-3" /> Link Bayar
+                            </Link>
+                            {providerMode === "mock" && tx.status === "pending" && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={simBusy}
+                                  onClick={() => handleSimulatePay(tx.id, false)}
+                                  className="rounded-lg bg-cyan-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-cyan-500"
+                                >
+                                  Simulasi Paid
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={simBusy}
+                                  onClick={() => handleSimulatePay(tx.id, true)}
+                                  className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500"
+                                >
+                                  Paid + Settle
+                                </button>
+                              </>
+                            )}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -824,6 +856,7 @@ export default function DashboardPage() {
             payouts={payouts}
             hasPin={hasPin}
             providerMode={providerMode}
+            providerName={providerName}
             onGoToSecurity={() => setTab("security")}
             onRefresh={handleRefresh}
           />

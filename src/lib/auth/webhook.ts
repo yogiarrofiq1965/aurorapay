@@ -32,3 +32,18 @@ export function verifyHmacSha256Signature(
 
   return crypto.timingSafeEqual(providedBuf, expectedBuf);
 }
+
+export function verifyCallbackToken(
+  tokenHeader: string | null,
+  secret: string | undefined
+): boolean {
+  if (!secret || !tokenHeader) {
+    return false;
+  }
+  const provided = Buffer.from(tokenHeader.trim(), "utf8");
+  const expected = Buffer.from(secret.trim(), "utf8");
+  if (provided.length !== expected.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(provided, expected);
+}

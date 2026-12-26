@@ -9,6 +9,7 @@ const createPayoutSchema = z.object({
   channel_type: z.enum(["ewallet", "mbanking"]),
   provider_code: z.string().trim().min(2).max(30),
   account_number: z.string().trim().min(5, "Nomor tujuan minimal 5 digit").max(40),
+  account_holder_name: z.string().trim().min(2).max(120).optional(),
   amount: z.number().int("Nominal harus bilangan bulat").min(1000, "Minimal pencairan Rp1.000"),
   schedule_type: z.enum(["realtime", "scheduled"]).default("realtime"),
   idempotency_key: z.string().trim().min(8, "idempotency_key minimal 8 karakter").max(120),
@@ -40,6 +41,7 @@ export async function POST(req: NextRequest) {
     channel_type,
     provider_code,
     account_number,
+    account_holder_name,
     amount,
     schedule_type,
     idempotency_key,
@@ -129,6 +131,7 @@ export async function POST(req: NextRequest) {
     channelType: payout.channel_type,
     providerCode: payout.provider_code,
     accountNumber: payout.account_number,
+    accountHolderName: account_holder_name,
     amount: payout.amount,
     scheduleType: payout.schedule_type,
   });

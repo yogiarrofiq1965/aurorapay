@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { verifyHmacSha256Signature } from "@/lib/auth/webhook";
+import { verifyCallbackToken, verifyHmacSha256Signature } from "@/lib/auth/webhook";
 
 const paymentWebhookSchema = z.object({
   event_id: z.string().trim().min(4),
@@ -12,20 +12,20 @@ const paymentWebhookSchema = z.object({
 
 export async function POST(req: NextRequest) {
   const rawBody = await req.text();
+  const secret = process.env.PAYMENT_WEBHOOK_SECRET;
+
   const signature =
     req.headers.get("x-signature") ||
     req.headers.get("x-aurorapay-signature") ||
     req.headers.get("x-webhook-signature");
+  const callbackToken = req.headers.get("x-callback-token");
 
-  const isValid = verifyHmacSha256Signature(
-    rawBody,
-    signature,
-    process.env.PAYMENT_WEBHOOK_SECRET
-  );
+  const isHmacValid = verifyHmacSha256Signature(rawBody, signature, secret);
+  const isTokenValid = verifyCallbackToken(callbackToken, secret);
 
-  if (!isValid) {
+  if (!isHmacValid && !isTokenValid) {
     return NextResponse.json(
-      { error: "INVALID_SIGNATURE", message: "Signature webhook tidak valid." },
+      { error: "INVALID_SIGNATURE", message: "Signature atau callback token webhook tidak valid." },
       { status: 401 }
     );
   }
