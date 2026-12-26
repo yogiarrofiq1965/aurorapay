@@ -1,0 +1,107 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --bg-page: #f6f9fc;
+  --bg-card: rgba(255, 255, 255, 0.86);
+  --bg-muted: #edf2f7;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --border-subtle: rgba(15, 23, 42, 0.08);
+}
+
+.dark {
+  --bg-page: #070b14;
+  --bg-card: rgba(13, 19, 34, 0.78);
+  --bg-muted: #131c31;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --border-subtle: rgba(148, 163, 184, 0.14);
+}
+
+html,
+body {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  min-height: 100vh;
+}
+
+/* Soft Aurora ambient backdrop */
+.aurora-bg {
+  position: relative;
+  overflow-x: hidden;
+}
+
+.aurora-bg::before {
+  content: "";
+  position: fixed;
+  inset: -20%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(45% 40% at 15% 10%, rgba(6, 182, 212, 0.16), transparent 70%),
+    radial-gradient(40% 35% at 85% 15%, rgba(16, 185, 129, 0.14), transparent 70%),
+    radial-gradient(45% 45% at 50% 85%, rgba(99, 102, 241, 0.14), transparent 72%),
+    radial-gradient(35% 35% at 80% 70%, rgba(139, 92, 246, 0.12), transparent 70%);
+}
+
+.dark .aurora-bg::before {
+  background:
+    radial-gradient(45% 40% at 15% 10%, rgba(6, 182, 212, 0.2), transparent 70%),
+    radial-gradient(40% 35% at 85% 15%, rgba(16, 185, 129, 0.16), transparent 70%),
+    radial-gradient(45% 45% at 50% 85%, rgba(99, 102, 241, 0.2), transparent 72%),
+    radial-gradient(35% 35% at 80% 70%, rgba(139, 92, 246, 0.18), transparent 70%);
+}
+
+.aurora-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(14px);
+}
+
+.aurora-border {
+  position: relative;
+  background: var(--bg-card);
+}
+
+.aurora-border::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.55), rgba(16, 185, 129, 0.45), rgba(139, 92, 246, 0.55));
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+.aurora-gradient-text {
+  background: linear-gradient(110deg, #06b6d4 0%, #10b981 36%, #6366f1 72%, #8b5cf6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.aurora-btn {
+  background: linear-gradient(110deg, #0891b2 0%, #059669 40%, #4f46e5 80%, #7c3aed 100%);
+  background-size: 180% 180%;
+  transition: background-position 0.3s ease, transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+.aurora-btn:hover:not(:disabled) {
+  background-position: 100% 50%;
+  box-shadow: 0 8px 24px -6px rgba(79, 70, 229, 0.42);
+}
+
+.aurora-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
